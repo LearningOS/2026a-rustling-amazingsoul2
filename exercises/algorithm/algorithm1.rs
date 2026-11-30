@@ -2,8 +2,6 @@
 	single linked list merge
 	This problem requires you to merge two ordered singly linked lists into one ordered singly linked list
 */
-// I AM NOT DONE
-
 use std::fmt::{self, Display, Formatter};
 use std::ptr::NonNull;
 use std::vec::*;
@@ -45,15 +43,30 @@ impl<T> LinkedList<T> {
     }
 
     pub fn add(&mut self, obj: T) {
-        let mut node = Box::new(Node::new(obj));
-        node.next = None;
-        let node_ptr = Some(unsafe { NonNull::new_unchecked(Box::into_raw(node)) });
+        let node = NonNull::new(Box::into_raw(Box::new(Node::new(obj)))).unwrap();
+        self.append_node(node);
+    }
+
+    fn append_node(&mut self, node: NonNull<Node<T>>) {
         match self.end {
-            None => self.start = node_ptr,
-            Some(end_ptr) => unsafe { (*end_ptr.as_ptr()).next = node_ptr },
+            None => self.start = Some(node),
+            // SAFETY: This list exclusively owns the current tail node.
+            Some(mut tail) => unsafe { tail.as_mut().next = Some(node) },
         }
-        self.end = node_ptr;
+        self.end = Some(node);
         self.length += 1;
+    }
+
+    fn detach_front(&mut self) -> Option<NonNull<Node<T>>> {
+        let mut node = self.start?;
+        // SAFETY: This list exclusively owns the head node. Detaching it
+        // transfers ownership of that node to the caller.
+        self.start = unsafe { node.as_mut().next.take() };
+        if self.start.is_none() {
+            self.end = None;
+        }
+        self.length -= 1;
+        Some(node)
     }
 
     pub fn get(&mut self, index: i32) -> Option<&T> {
@@ -69,15 +82,37 @@ impl<T> LinkedList<T> {
             },
         }
     }
-	pub fn merge(list_a:LinkedList<T>,list_b:LinkedList<T>) -> Self
-	{
-		//TODO
-		Self {
-            length: 0,
-            start: None,
-            end: None,
+
+    pub fn merge(mut list_a: Self, mut list_b: Self) -> Self
+    where
+        T: Ord,
+    {
+        let mut merged = Self::new();
+        while let (Some(head_a), Some(head_b)) = (list_a.start, list_b.start) {
+            // SAFETY: Both head pointers refer to live nodes in their own lists.
+            let take_a = unsafe { head_a.as_ref().val <= head_b.as_ref().val };
+            let source = if take_a { &mut list_a } else { &mut list_b };
+            merged.append_node(source.detach_front().unwrap());
         }
-	}
+        let remainder = if list_a.start.is_some() {
+            &mut list_a
+        } else {
+            &mut list_b
+        };
+        while let Some(node) = remainder.detach_front() {
+            merged.append_node(node);
+        }
+        merged
+    }
+}
+
+impl<T> Drop for LinkedList<T> {
+    fn drop(&mut self) {
+        while let Some(node) = self.detach_front() {
+            // SAFETY: The detached node was allocated by Box and is owned here.
+            drop(unsafe { Box::from_raw(node.as_ptr()) });
+        }
+    }
 }
 
 impl<T> Display for LinkedList<T>

@@ -20,8 +20,6 @@
 //
 // No hints this time!
 
-// I AM NOT DONE
-
 pub enum Command {
     Uppercase,
     Trim,
@@ -31,12 +29,20 @@ pub enum Command {
 mod my_module {
     use super::Command;
 
-    // TODO: Complete the function signature!
-    pub fn transformer(input: ???) -> ??? {
-        // TODO: Complete the output declaration!
-        let mut output: ??? = vec![];
-        for (string, command) in input.iter() {
-            // TODO: Complete the function body. You can do it!
+    pub fn transformer(input: Vec<(String, Command)>) -> Vec<String> {
+        let mut output = Vec::with_capacity(input.len());
+        for (mut text, command) in input {
+            let transformed = match command {
+                Command::Uppercase => text.to_uppercase(),
+                Command::Trim => text.trim().to_owned(),
+                Command::Append(count) => {
+                    for _ in 0..count {
+                        text.push_str("bar");
+                    }
+                    text
+                }
+            };
+            output.push(transformed);
         }
         output
     }
@@ -44,8 +50,7 @@ mod my_module {
 
 #[cfg(test)]
 mod tests {
-    // TODO: What do we need to import to have `transformer` in scope?
-    use ???;
+    use super::my_module::transformer;
     use super::Command;
 
     #[test]
